@@ -1,0 +1,49 @@
+{
+  "id": "0b8a2c3e-52c5-4c55-8a63-7d1f7f0c2e90",
+  "name": "QA Lab Store (local)",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3333",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "demoEmail",
+      "value": "demo@qalab.dev",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "demoPassword",
+      "value": "demo123",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "otherEmail",
+      "value": "other@qalab.dev",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "otherPassword",
+      "value": "other123",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "maxAttempts",
+      "value": "40",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "pollIntervalMs",
+      "value": "250",
+      "type": "default",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}
