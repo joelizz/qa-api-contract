@@ -27,7 +27,7 @@
 - **Token herdado**: a coleção define `Bearer {{demoToken}}` uma vez. A pasta de isolamento troca por `{{otherToken}}`, e os casos sem token usam `noauth`.
 - **Teste no nível da coleção**: roda depois de toda requisição. Garante que a resposta é JSON e que todo erro tem só `error` e `message`.
 - **Espera com limite** (`Wait until confirmed`): se o pedido está `PROCESSING` e ainda há tentativa, `pm.execution.setNextRequest` manda repetir a própria requisição. O `setTimeout` do pré-script só dá o intervalo entre tentativas; a espera termina assim que o estado muda. Esgotado o limite, a asserção roda e falha.
-- **Idempotência em quatro passos**: contar os pedidos, criar, repetir com a mesma chave e contar de novo. Só comparar o `orderId` não provaria que não nasceu um segundo pedido.
+- **Idempotência em cinco passos**: contar os pedidos, criar, repetir com a mesma chave, tentar a mesma chave com outro corpo (`422`) e contar de novo. Só comparar o `orderId` não provaria que não nasceu um segundo pedido.
 - **Mesma chave com outro cliente** (`Other uses demo's idempotency key`): tem de criar um pedido novo. Se a chave fosse global, um cliente receberia o pedido do outro.
 - **Lista do outro cliente não vazia**: "todos os pedidos são dele" é verdade numa lista vazia, então o teste cria um antes.
 
@@ -47,7 +47,6 @@
 - **Só o que a tela usa**: o contrato não cita `customerId`, `createdAt` nem o código `error`, porque o cliente não lê. A API pode mudar isso sem quebrar esta tela.
 - **`stateHandlers`** (`provider.test.ts`): cada estado ("a signed-in customer with a PROCESSING order") prepara os dados pela própria API antes da requisição.
 - **`fromProviderState`**: token e `orderId` reais só existem na hora da verificação. O contrato guarda a expressão `Bearer ${token}`, e o que o `stateHandler` devolve a preenche.
-- **`requestFilter`**: o proxy do verificador manda POST sem corpo como `Transfer-Encoding: chunked`, e o Fastify responde 400. O navegador manda `Content-Length: 0`; o filtro iguala. Descobri apontando o verificador para um servidor que só imprimia a requisição.
 - **`clean-pacts.mjs`**: o Pact acrescenta ao arquivo existente. Sem apagar antes, interação removida do teste continuaria no contrato.
 
 ## Teste de schema e contrato dirigido pelo consumidor
@@ -67,7 +66,7 @@ Fiz as mudanças numa cópia do `qa-lab-app` (`APP_DIR` apontando para ela), rod
 
 | Parte | Resultado |
 |---|---|
-| Schema | 30 de 30 passaram: documento e resposta mudaram juntos |
+| Schema | 31 de 31 passaram: documento e resposta mudaram juntos |
 | Newman | 1 asserção falhou, a que calcula o total a partir do preço |
 | Pact, consumidor | 8 de 8 passaram: o cliente não mudou |
 | Pact, provedor | **falhou**, dizendo o campo e a interação |
@@ -91,7 +90,7 @@ Failures:
 There were 1 pact failures
 ```
 
-**B. `updatedAt` virou `modifiedAt` no pedido, sem regerar o documento.** O inverso: Newman e Pact passaram inteiros, porque nenhum dos dois olha esse campo, e o schema reprovou 13 de 30.
+**B. `updatedAt` virou `modifiedAt` no pedido, sem regerar o documento.** O inverso: Newman e Pact passaram inteiros, porque nenhum dos dois olha esse campo, e o schema reprovou 13 de 31.
 
 ```text
 / must have required property 'updatedAt'
@@ -99,6 +98,10 @@ There were 1 pact failures
 ```
 
 **C. Processamento de 10 minutos e limite de 3 tentativas.** O Newman parou no limite e falhou com `the order ends as CONFIRMED`, em vez de ficar em laço.
+
+### Um defeito que o Pact achou
+
+Na primeira verificação, os dois cancelamentos deram `400`. Apontei o verificador para um servidor que só imprimia a requisição: ele manda POST sem corpo como `Transfer-Encoding: chunked`, e a API recusava. O mesmo acontecia com `Content-Type: application/json` e corpo vazio, e esse `400` não estava no OpenAPI. Contornei com um `requestFilter` e relatei; depois a API passou a ignorar o corpo nessa rota, e o contorno saiu. A coleção Postman tem um caso para isso não voltar.
 
 ### Onde entraria o Pact Broker
 
@@ -131,7 +134,7 @@ O ganho é o provedor saber, antes de subir, quais consumidores uma mudança que
 
 **Como você testa algo assíncrono no Postman?** Nova consulta com `setNextRequest`, intervalo curto e limite de tentativas. Ao esgotar, o teste falha.
 
-**Como testa idempotência?** Mesma chave e mesmo pedido: a segunda resposta traz o mesmo id **e** a contagem de pedidos não sobe. E a mesma chave de outro cliente tem de criar outro pedido.
+**Como testa idempotência?** Mesma chave e mesmo pedido: a segunda resposta traz o mesmo id **e** a contagem de pedidos não sobe. A mesma chave com outro corpo tem de ser recusada. E a mesma chave de outro cliente tem de criar outro pedido.
 
 **Por que 404 e não 403 no pedido de outro cliente?** O 403 confirmaria que o pedido existe.
 

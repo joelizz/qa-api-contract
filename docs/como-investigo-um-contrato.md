@@ -29,8 +29,9 @@ Para cada rota pergunto o que acontece quando o pedido está mal formado, sem au
 | Não existe, ou é de outro cliente | `404 ORDER_NOT_FOUND` |
 | O estado não permite | `409 ORDER_NOT_CANCELLABLE` |
 | Bem formado, mas o produto não existe | `422 UNKNOWN_PRODUCT` |
+| Chave de idempotência já usada com outro corpo | `422 IDEMPOTENCY_KEY_REUSED` |
 
-Depois procuro status que acontecem e não estão no documento. Um exemplo que achei: `POST /orders/{orderId}/cancel` com `Content-Type: application/json` e corpo vazio responde `400`, e o documento dessa rota só lista 200, 401, 404 e 409.
+Depois procuro status que acontecem e não estão no documento. Um exemplo que achei: `POST /orders/{orderId}/cancel` com `Content-Type: application/json` e corpo vazio respondia `400`, e o documento dessa rota só lista 200, 401, 404 e 409. A rota não tem corpo, então a correção foi na API, que agora o ignora, e não no documento.
 
 ## 4. Campos obrigatórios e opcionais
 
@@ -50,7 +51,8 @@ Depois procuro status que acontecem e não estão no documento. Um exemplo que a
 - Quais operações podem ser repetidas sem efeito extra? `GET`, por definição. `POST /orders`, só com `Idempotency-Key`.
 - Repito com a mesma chave e confiro o id **e** a quantidade de pedidos.
 - Confiro o escopo da chave: a mesma chave de outro cliente cria outro pedido.
-- Pergunto o que ninguém escreveu: **mesma chave com corpo diferente?** Aqui a API devolve `200` com o pedido original e ignora o corpo novo. Outras APIs respondem erro nesse caso. Eu levaria ao time como decisão a tomar e documentar.
+- Pergunto o que ninguém escreveu: **mesma chave com corpo diferente?** Quando investiguei, a API devolvia `200` com o pedido original e ignorava o corpo novo, então o cliente achava que ele tinha sido aceito. Levei como decisão a tomar; hoje a resposta é `422 IDEMPOTENCY_KEY_REUSED`, e está no documento.
+- Pergunto também o que acontece se o servidor cair no meio: a repetição tem de concluir o pedido, não devolver um que não existe. Isso não se provoca de fora; o teste fica no repositório da API.
 - Por quanto tempo a chave vale? O documento não diz.
 
 ## 7. Autenticação e autorização
@@ -84,5 +86,5 @@ O teste de schema deste repositório reprova campo a mais, embora isso quase nun
 ## 10. O que entrego no fim
 
 - As divergências entre documento e comportamento, com requisição e resposta para reproduzir.
-- As perguntas sem dono (chave repetida com corpo diferente, validade do token).
+- As perguntas sem dono (por quanto tempo a chave vale, validade do token).
 - Os casos automatizados na camada certa: regra no Newman, formato no schema, dependência do cliente no Pact.
