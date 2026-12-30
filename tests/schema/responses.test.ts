@@ -68,6 +68,24 @@ describe('real responses match openapi.json', () => {
     expect(contractErrors(`${method} ${path}`, response.status, response.body)).toEqual([]);
   });
 
+  test('POST /orders 422 when the key is reused with another body', async () => {
+    const headers = { 'Idempotency-Key': randomUUID() };
+    const send = (quantity: number) =>
+      call({
+        method: 'POST',
+        path: '/orders',
+        token,
+        headers,
+        body: { items: [{ productId: 'p-2', quantity }] },
+      });
+    await send(1);
+    const response = await send(2);
+
+    expect(response.status).toBe(422);
+    expect(response.body.error).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect(contractErrors('POST /orders', response.status, response.body)).toEqual([]);
+  });
+
   test('every documented response has a case above', () => {
     expect(Object.keys(cases).sort()).toEqual([...documentedResponses].sort());
   });

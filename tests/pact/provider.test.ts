@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import type { IncomingMessage } from 'node:http';
 import { resolve } from 'node:path';
 import { Verifier } from '@pact-foundation/pact';
 import { test } from 'vitest';
@@ -12,15 +11,6 @@ test('the API honours the contract of the web page', async () => {
     providerBaseUrl: API_URL,
     pactUrls: [resolve('pacts/qa-lab-web-qa-lab-api.json')],
     logLevel: 'warn',
-    // The verifier's proxy sends a POST without body as `Transfer-Encoding: chunked`, and Fastify
-    // refuses a body of unknown type. A browser sends `Content-Length: 0`; this does the same.
-    requestFilter: (request: IncomingMessage, _response: unknown, next: () => void) => {
-      if (request.method === 'POST' && !request.headers['content-type']) {
-        delete request.headers['transfer-encoding'];
-        request.headers['content-length'] = '0';
-      }
-      next();
-    },
     // Each handler prepares the data of a state through the API itself. What it returns fills the
     // `fromProviderState` expressions of the contract: a real token, a real order id.
     stateHandlers: {
